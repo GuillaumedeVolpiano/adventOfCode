@@ -883,6 +883,7 @@ library days2026
     , fusion-plugin         ^>=0.2.8
     , hashable              ^>=1.4.7.0
     , helpers
+    , multiset              ^>=0.3.4.3
     , psqueues              ^>=0.2.8.1
     , streamly-bytestring   ^>=0.2.3
     , streamly-core         ^>=0.3.0
