@@ -28,7 +28,7 @@ import           Helpers.Day (Day (Day))
 days :: IntMap Day
 days =
   fromList
-    [ (1, Day Day1.solve1 Nothing Day1.solve2 Nothing)
+    [ (1, Day Day1.solve1 (Just 186276) Day1.solve2 (Just 193050))
     , (2, Day Day2.solve1 Nothing Day2.solve2 Nothing)
     , (3, Day Day3.solve1 Nothing Day3.solve2 Nothing)
     , (4, Day Day4.solve1 Nothing Day4.solve2 Nothing)
