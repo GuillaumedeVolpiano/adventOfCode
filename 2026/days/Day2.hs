@@ -3,30 +3,34 @@ module Day2
   , solve2
   ) where
 
-import           Helpers.Input (Input, bytes)
-import Data.Word8 (Word8)
+import           Data.Word8           (Word8)
+import           Helpers.Input        (Input, bytes)
+import qualified Streamly.Data.Fold   as F (foldl')
 import qualified Streamly.Data.Stream as S (fold)
-import qualified Streamly.Data.Fold as F (foldl', foldlM')
-import Data.Vector.Primitive.Mutable (IOVector)
-import qualified Data.Vector.Primitive.Mutable as MV (unsafeModify, replicate, unsafeRead, unsafeWrite)
 
+-- In part 1, current position ; in part 2, lowest non r position seen
 type Pos = Int
+-- In part 1, length traveled. In part 2, length of the input
 type Length = Int
 data Robot = R !Pos !Length
+
+colour :: Word8 -> Int
+colour w = case w of
+            114 -> 0 -- r
+            111 -> 1 -- o
+            121 -> 2 -- y
+            103 -> 3 -- g
+            98  -> 4 -- b
+            118 -> 5 -- v
+            _   -> error ("unrecognised character " ++ show w)
+{-# INLINE colour #-}
 
 moveBot :: Robot -> Word8 -> Robot
 moveBot (R p l) w
   | w == 10 = R p l
   | otherwise = R  p' (l + dp)
   where
-    p' = case w of
-           114 -> 0 -- r
-           111 -> 1 -- o
-           121 -> 2 -- y
-           103 -> 3 -- g
-           98 -> 4 -- b
-           118 -> 5 -- v
-           _ -> error ("unrecognised character " ++ show w)
+    p' = colour w
     rdp = (p' - p) `mod` 6
     dp = if rdp == 0 then 6 else rdp
 
@@ -36,38 +40,22 @@ getTotalLength i = do
   (R _ l) <- S.fold (F.foldl' moveBot (R 0 0)) s
   pure l
 
-getInstructions :: IOVector Int -> Word8 -> IO (IOVector Int)
-getInstructions insts w
-  | w == 10 = pure insts
-  | otherwise = do
-    let p' = case w of
-                114 -> 0 -- r
-                111 -> 1 -- o
-                121 -> 2 -- y
-                103 -> 3 -- g
-                98 -> 4 -- b
-                118 -> 5 -- v
-                _ -> error ("unrecognised character " ++ show w)
-    MV.unsafeModify insts (+ 1) p'
-    pure insts
-  
-moveFar :: Input -> IO Int
-moveFar i = do
-  let s = bytes i
-  insts <- MV.replicate 6 0
-  _ <- S.fold (F.foldlM' getInstructions (pure insts)) s
-  let move d p n = do
-         potSteps <- MV.unsafeRead insts n
-         case potSteps of
-           0 -> if n == p + 1 then pure d
-                              else move d p ((n - 1) `mod` 6)
-           steps -> do
-             if n == p then MV.unsafeWrite insts n 0 >> move (d + 6 * steps) p ((n - 1) `mod` 6)
-                       else MV.unsafeWrite insts n (steps - 1) >> move (d + ((n - p) `mod` 6)) n n
-  move 0 0 0
+moveFar :: Robot -> Word8 -> Robot
+moveFar (R p l) w
+  | w == 10 = R p l
+  | p' == 0 = R p (l + 1)
+  | p == 0 || p' < p = R p' (l + 1)
+  | otherwise = R p (l + 1)
+  where
+    p' = colour w
+
+goFar :: Input -> IO Int
+goFar i = S.fold (F.foldl' moveFar (R 0 0)) (bytes i) >>= \(R p l) ->
+  if p == 0 then pure (6 * l)
+            else pure (6 * (l - 1) + p)
 
 solve1 :: Bool -> Input -> IO Int
 solve1 _ = getTotalLength
 
 solve2 :: Bool -> Input -> IO Int
-solve2 _ = moveFar
+solve2 _ = goFar
