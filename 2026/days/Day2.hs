@@ -1,3 +1,4 @@
+{-# LANGUAGE MagicHash #-}
 module Day2
   ( solve1
   , solve2
@@ -7,12 +8,17 @@ import           Data.Word8           (Word8)
 import           Helpers.Input        (Input, bytes)
 import qualified Streamly.Data.Fold   as F (foldl')
 import qualified Streamly.Data.Stream as S (fold)
+import GHC.Exts (Int (I#), (<=#))
 
 -- In part 1, current position ; in part 2, lowest non r position seen
 type Pos = Int
 -- In part 1, length traveled. In part 2, length of the input
 type Length = Int
 data Robot = R !Pos !Length
+
+leq :: Int -> Int -> Int
+leq (I# a) (I# b) = I# (a <=# b)
+{-# INLINE leq #-}
 
 colour :: Word8 -> Int
 colour w = case w of
@@ -31,7 +37,7 @@ moveBot (R p l) w
   | otherwise = R  p' (l + dp)
   where
     p' = colour w
-    dp = if p' > p then p' - p else p' - p + 6
+    dp = p' - p + 6 * leq p' p
 
 getTotalLength :: Input -> IO Int
 getTotalLength i = do
