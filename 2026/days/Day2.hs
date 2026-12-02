@@ -31,8 +31,7 @@ moveBot (R p l) w
   | otherwise = R  p' (l + dp)
   where
     p' = colour w
-    rdp = (p' - p) `mod` 6
-    dp = if rdp == 0 then 6 else rdp
+    dp = if p' > p then p' - p else p' - p + 6
 
 getTotalLength :: Input -> IO Int
 getTotalLength i = do
