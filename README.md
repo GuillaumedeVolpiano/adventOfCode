@@ -10,7 +10,7 @@ according to r/adventofcode when my own solution was much less efficient.
 
 <!-- AOC TILES BEGIN -->
 <h1 align="center">
-  Advent of Code - 548/552 ⭐
+  Advent of Code - 548/554 ⭐
 </h1>
 <h1 align="center">
   2026 - 24 ⭐ - Haskell
