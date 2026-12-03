@@ -53,8 +53,42 @@ countAllSquares i = do
   (GR _ _ ps) <- S.fold (F.foldlM' (readGrid vec) (pure $ GR 0 0 [])) $ bytes i
   findSquares vec ps
 
+findMoreSquares :: IOVector Int -> Grid -> IO Int
+findMoreSquares _ [_, _, _] = pure 0
+findMoreSquares vec (p:ps) = do
+  let x0 = p `shiftR` 8
+      y0 = p .&. 255
+      countMoreSquares p' c = do
+        let x1 = p' `shiftR` 8
+            y1 = p' .&. 255
+            dx = x0 - x1
+            dy = y0 - y1
+            diff = dy - dx
+        if x1 >= x0 || odd diff
+           then pure c
+           else do
+              let x2 = x1 - diff `div` 2
+                  y2 = y0 - diff `div` 2
+                  x3 = x0 + diff `div` 2
+                  y3 = y1 + diff `div` 2
+                  p2 = (x2 `shiftL` 8) + y2
+                  p3 = (x3 `shiftL` 8) + y3
+              v2 <- MV.unsafeRead vec p2
+              v3 <- MV.unsafeRead vec p3
+              if v2 == 1 && v3 == 1
+                 then pure (c + 1)
+                 else pure c
+  (+) <$> foldrM countMoreSquares 0 ps <*> findMoreSquares vec ps 
+findMoreSquares _ _ = pure 0
+
+countRotatedSquares :: Input -> IO Int
+countRotatedSquares i = do
+  vec <- MV.replicate (1 `shiftL` 16) 0
+  (GR _ _ ps) <- S.fold (F.foldlM' (readGrid vec) (pure $ GR 0 0 [])) $ bytes i
+  findMoreSquares vec ps
+
 solve1 :: Bool -> Input -> IO Int
 solve1 _ = countAllSquares
 
 solve2 :: Bool -> Input -> IO Int
-solve2 _ _ = error "Day 3, part 2: not written yet"
+solve2 _ = countRotatedSquares
