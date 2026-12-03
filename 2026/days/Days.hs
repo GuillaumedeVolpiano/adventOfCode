@@ -21,16 +21,12 @@ import qualified Day8
 import qualified Day9
 import           Helpers.Day (Day (Day))
 
--- | One line per day: the solvers, each followed by the answer to the
--- example given in the puzzle text (Nothing until it is known). Examples
--- are read from test/2026/dayN.txt, and from test/2026/dayNb.txt for part 2
--- when that file exists.
 days :: IntMap Day
 days =
   fromList
     [ (1, Day Day1.solve1 (Just 186276) Day1.solve2 (Just 193050))
     , (2, Day Day2.solve1 (Just 16) Day2.solve2 (Just 32))
-    , (3, Day Day3.solve1 Nothing Day3.solve2 Nothing)
+    , (3, Day Day3.solve1 (Just 5) Day3.solve2 Nothing)
     , (4, Day Day4.solve1 Nothing Day4.solve2 Nothing)
     , (5, Day Day5.solve1 Nothing Day5.solve2 Nothing)
     , (6, Day Day6.solve1 Nothing Day6.solve2 Nothing)
