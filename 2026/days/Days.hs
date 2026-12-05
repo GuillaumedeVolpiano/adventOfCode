@@ -28,7 +28,7 @@ days =
     , (2, Day Day2.solve1 (Just 16) Day2.solve2 (Just 32))
     , (3, Day Day3.solve1 (Just 30) Day3.solve2 (Just 5))
     , (4, Day Day4.solve1 (Just 16) Day4.solve2 (Just 16))
-    , (5, Day Day5.solve1 Nothing Day5.solve2 Nothing)
+    , (5, Day Day5.solve1 (Just 4268) Day5.solve2 (Just 35332647))
     , (6, Day Day6.solve1 Nothing Day6.solve2 Nothing)
     , (7, Day Day7.solve1 Nothing Day7.solve2 Nothing)
     , (8, Day Day8.solve1 Nothing Day8.solve2 Nothing)

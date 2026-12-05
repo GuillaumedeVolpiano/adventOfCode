@@ -13,7 +13,7 @@ import           Helpers.Input (Input)
 -- in the year's Days module.
 
 solve1 :: Bool -> Input -> IO Int
-solve1 _ _ = error "Day 6, part 1: not written yet"
+solve1 _ _ = error "Day 5, part 1: not written yet"
 
 solve2 :: Bool -> Input -> IO Int
-solve2 _ _ = error "Day 6, part 2: not written yet"
+solve2 _ _ = error "Day 5, part 2: not written yet"
