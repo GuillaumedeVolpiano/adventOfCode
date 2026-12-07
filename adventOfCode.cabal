@@ -888,6 +888,7 @@ library days2026
     , streamly-bytestring   ^>=0.2.3
     , streamly-core         ^>=0.3.0
     , streamly-flatparse    ^>=0.1
+    , text                  ^>=2.1.4
     , unordered-containers  ^>=0.2.20.1
     , vector                ^>=0.13.2.0
     , vector-algorithms     ^>=0.9.1.0
