@@ -31,7 +31,7 @@ days =
     , (5, Day Day5.solve1 (Just 4268) Day5.solve2 (Just 35332647))
     , (6, Day Day6.solve1 (Just 6) Day6.solve2 (Just (12,22)))
     , (7, Day Day7.solve1 (Just (10185,13797)) Day7.solve2 Nothing)
-    , (8, Day Day8.solve1 Nothing Day8.solve2 Nothing)
+    , (8, Day Day8.solve1 (Just "dceacbed") Day8.solve2 (Just "edebcaac"))
     , (9, Day Day9.solve1 Nothing Day9.solve2 Nothing)
     , (10, Day Day10.solve1 Nothing Day10.solve2 Nothing)
     , (11, Day Day11.solve1 Nothing Day11.solve2 Nothing)
