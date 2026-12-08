@@ -19,53 +19,45 @@ import qualified Streamly.Data.Stream          as S (toList)
 import           Streamly.External.FlatParse   (parseMany)
 
 
-data Button = App !Int | Mult !Int | Div !Int | Sub !Int !Int | Oct | BKSP
-  deriving Show
+type Button = (Int -> Int)
 
 limit :: Int
 limit = 10000
 
-applications :: [Int]
-applications = [1..3]
-
-apply :: Button -> Int -> Int
-apply (App x) y = 10 * y + x
-apply (Mult x) y = x * y
-apply (Div x) y = y `quot` x
-apply (Sub x y) z = substitute z
+substitute :: Int -> Int -> Button
+substitute x y c 
+  | c < 10 = sub c
+  | c < 100 = sub d0 + 10 * sub q0
+  | c < 1000 = sub d0 + 10 * sub d1 + 100 * sub q1
+  | c < 10000 = sub d0 + 10 * sub d1 + 100 * sub d2 + 1000 * sub q2
+  | otherwise = error $ show c ++ ">= 10 000"
   where
-    sub c = if c == x then y else c
-    substitute c
-      | c < 10 = sub c
-      | c < 100 = sub d0 + 10 * sub q0
-      | c < 1000 = sub d0 + 10 * sub d1 + 100 * sub q1
-      | c < 10000 = sub d0 + 10 * sub d1 + 100 * sub d2 + 1000 * sub q2
-      | otherwise = error $ show c ++ ">= 10 000"
-      where
-        (q0, d0) = c `quotRem` 10
-        (q1, d1) = q0 `quotRem` 10
-        (q2, d2) = q1 `quotRem` 10
-apply Oct x = d 0 + 10 * d 1 + 100 * d 2 + 1000 * d 3 + 10000 * d 4
+    (q0, d0) = c `quotRem` 10
+    (q1, d1) = q0 `quotRem` 10
+    (q2, d2) = q1 `quotRem` 10
+    sub z = if z == x then y else z
+
+octalise :: Button
+octalise x = d 0 + 10 * d 1 + 100 * d 2 + 1000 * d 3 + 10000 * d 4
   where
     d k = (x `shiftR` (3 * k)) .&. 7
-apply BKSP x = x `quot` 10
 
 parseButton :: Parser () Button
 parseButton = do
   _ <- $(char '[')
   button <- $(switch [| case _ of
-                          "*" -> Mult <$> anyAsciiDecimalInt
-                          "/" -> Div <$> anyAsciiDecimalInt
-                          "oct" -> pure Oct
-                          "bksp" -> pure BKSP
+                          "*" -> anyAsciiDecimalInt >>= \v -> pure (v  *)
+                          "/" -> anyAsciiDecimalInt >>= \v -> pure (`quot` v)
+                          "oct" -> pure octalise
+                          "bksp" -> pure (`quot` 10)
                           _ -> anyAsciiDecimalInt >>= \i -> withOption ($(string "->") >> anyAsciiDecimalInt)
-                                  (pure . Sub i) (pure (App i))
+                                  (pure . substitute i) (pure ((+ i) . (10 *)))
                           |])
   _ <- $(char ']') >> ($(char ' ') <|> $(char '\n'))
   pure button
 
 allThrees :: [Button] -> [Int]
-allThrees bs = foldr (\_ ns -> apply <$> bs <*> ns) [0] applications
+allThrees bs = bs <*> (bs <*> (bs <*> [0]))
 
 allNumbers :: [Button] -> IO Int
 allNumbers bs = do
@@ -84,7 +76,7 @@ allNumbers bs = do
             s <- MV.unsafeRead seen y
             if s == 1 then pure pos
                       else MV.unsafeWrite seen y 1 >> MV.unsafeWrite toSee pos y >> pure (pos + 1)
-        where y = apply b x
+        where y = b x
 
   findAll 1 0
 
