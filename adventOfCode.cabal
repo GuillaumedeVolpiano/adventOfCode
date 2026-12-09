@@ -1113,6 +1113,7 @@ benchmark full-year2026
     , bytestring
     , containers
     , days2026
+    , deepseq
     , directory
     , fusion-plugin         ^>=0.2.8
     , helpers
