@@ -10,10 +10,10 @@ according to r/adventofcode when my own solution was much less efficient.
 
 <!-- AOC TILES BEGIN -->
 <h1 align="center">
-  Advent of Code - 542/568 ⭐
+  Advent of Code - 544/570 ⭐
 </h1>
 <h1 align="center">
-  2026 - 18 ⭐ - Haskell
+  2026 - 20 ⭐ - Haskell
 </h1>
 <a href="2026/days/Day1.hs">
   <img src=".aoc_tiles/tiles/2026/01.png" width="203px">
@@ -41,6 +41,9 @@ according to r/adventofcode when my own solution was much less efficient.
 </a>
 <a href="2026/days/Day9.hs">
   <img src=".aoc_tiles/tiles/2026/09.png" width="203px">
+</a>
+<a href="2026/days/Day10.hs">
+  <img src=".aoc_tiles/tiles/2026/10.png" width="203px">
 </a>
 <h1 align="center">
   2025 - 24 ⭐ - Haskell
