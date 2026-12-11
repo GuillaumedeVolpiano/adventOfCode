@@ -34,6 +34,6 @@ days =
     , (8, Day Day8.solve1 (Just "dceacbed") Day8.solve2 (Just "edebcaac"))
     , (9, Day Day9.solve1 (Just 290521) Day9.solve2 (Just 662985))
     , (10, Day Day10.solve1 (Just 48384) Day10.solve2 (Just (34 * 16 * 21)))
-    , (11, Day Day11.solve1 Nothing Day11.solve2 Nothing)
+    , (11, Day Day11.solve1 (Just 3545) Day11.solve2 (Just 40))
     , (12, Day Day12.solve1 Nothing Day12.solve2 Nothing)
     ]

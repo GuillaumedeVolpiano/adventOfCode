@@ -7,24 +7,22 @@ module Day10
 import           Helpers.Input (Input, bytes)
 import Data.IntSet (IntSet)
 import qualified Data.IntSet as IS (insert, member, notMember, singleton, toList)
-import Data.Set (Set)
-import qualified Data.Set as St (insert, notMember, singleton, null, member, deleteFindMin)
-import Data.Word (Word8)
+import Data.Word (Word8, Word64)
 import Data.Sequence (Seq (..), ViewL (..))
 import qualified Data.Sequence as Sq (viewl, singleton)
 import qualified Streamly.Data.Stream as S (fold, mapM, foldMany)
 import qualified Streamly.Data.Fold as F (foldl', takeEndBySeq_)
 import qualified Streamly.Data.Array as A (fromList)
 import Data.Vector.Primitive.Mutable (IOVector)
-import qualified Data.Vector.Primitive.Mutable as MV (unsafeWrite, take, unsafeTake, unsafeNew)
+import qualified Data.Vector.Primitive.Mutable as MV (unsafeWrite, unsafeTake, unsafeNew, unsafeRead, unsafeModify, unsafeNew, replicate)
 import Data.Vector.Primitive (Vector)
 import qualified Data.Vector.Primitive as V (freeze, generate, length, (!), unsafeIndex)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IM (insert, lookup, (!?))
-import Data.Maybe (fromMaybe)
-import Data.Maybe (mapMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import Control.Monad (foldM)
-import qualified Data.Map.Lazy as S
+import Data.Bits ((.|.), shiftL, shiftR, (.&.), finiteBitSize, countLeadingZeros, testBit, setBit)
+import Data.IORef (IORef, readIORef, modifyIORef', newIORef)
 
 data State = S  { spos :: Int
                 , sbots :: [Int] 
@@ -37,7 +35,25 @@ data Region = R { start :: Int
                 , rnext :: Vector Int
                 , d :: Vector Int}
 
-data Grid = G [Region] Int
+data Grid = G [Region] Int Int
+
+data Closed = Closed { isClosed :: Int -> IO Bool, close :: Int -> IO () }
+
+isClosedSet :: IORef IntSet -> Int -> IO Bool
+isClosedSet ref !i = readIORef ref >>= \is -> pure (i `IS.member` is)
+
+closeSet :: IORef IntSet -> Int -> IO ()
+closeSet ref !i = modifyIORef' ref (IS.insert i) 
+
+isClosedVector :: IOVector Word64 -> Int -> IO Bool
+isClosedVector vec key = do
+  let p = key `shiftR` 6
+  flip testBit (key .&. 63) <$> MV.unsafeRead vec p
+
+closeVector :: IOVector Word64 -> Int -> IO ()
+closeVector vec key = do
+  let p = key `shiftR` 6
+  MV.unsafeModify vec (flip setBit (key .&. 63)) p
 
 newState :: State
 newState = S 0 [] mempty mempty 0
@@ -65,19 +81,6 @@ quickAndDirtyBFS l toSee obstacles shelters seen =
       where
         (toSee', seen') = foldr (\p (sq, st) -> (sq :|> (p, dist + 1), IS.insert p st)) (rest, seen) . filter (`IS.notMember` seen) . map (pos +) $ [1, -1, l, negate l]
 
-quickAndDirtyMultipleBFS :: Int -> Seq ([Int], Int) -> IntSet -> IntSet -> Set [Int] -> Int
-quickAndDirtyMultipleBFS l toSee obstacles shelters seen =
-  case Sq.viewl toSee of
-    (ps, dist) :< rest -> process ps dist rest
-    EmptyL -> error "Goal not found"
-  where
-    process ps dist rest
-      | all (`IS.member` shelters) ps = dist
-      | otherwise = quickAndDirtyMultipleBFS l toSee' obstacles shelters seen'
-      where
-        neighbours = map (\v -> map (\p -> if (p + v) `IS.member` obstacles then p else p + v) ps) [1, -1, l, negate l]
-        (toSee', seen') = foldr (\p (sq, st) -> (sq :|> (p, dist + 1), St.insert p st)) (rest, seen) . filter (`St.notMember` seen) $ neighbours
-
 crawlSubRegion :: IOVector Int -> IOVector Int -> Int -> Int -> Seq (Int, Int) -> IntSet -> IntSet -> IntMap Int -> IO (Vector Int, Vector Int, IntMap Int)
 crawlSubRegion dists l2g l local toSee obstacles seen converter = 
   case Sq.viewl toSee of
@@ -99,32 +102,27 @@ next l l2g converter = V.generate (4 * V.length l2g) $ \i ->
                            1 -> -1
                            2 -> l
                            3 -> -l
+                           _ -> error $ "unexpected dir"
   in fromMaybe loc (IM.lookup g' converter)
 
 encode :: [Int] -> [Int] -> Int
 encode locals places = sum $ zipWith (*) locals places
 
-decode :: Int -> [Int] -> [Int]
-decode _ [] = []
-decode key (size : sizes) = r : decode q sizes
-  where
-    (q, r) = key `quotRem` size
-
 buildGrid :: State -> IO Grid
 buildGrid (S pos bots obstacles shelters l) = do 
-  let makeRegion (place, rs) shelter = do
+  let makeRegion (p, rs) shelter = do
         dists <- MV.unsafeNew pos :: IO (IOVector Int)
         ls <- MV.unsafeNew pos :: IO (IOVector Int)
-        (d, l2g, converter) <- crawlSubRegion dists ls l 0 (Sq.singleton (shelter, 0)) obstacles (IS.singleton shelter) mempty
-        let start = case mapMaybe (converter IM.!?) bots of
+        (dist, l2g, converter) <- crawlSubRegion dists ls l 0 (Sq.singleton (shelter, 0)) obstacles (IS.singleton shelter) mempty
+        let st = case mapMaybe (converter IM.!?) bots of
               [] -> error "no bot found in region"
               [b] -> b
               _ -> error "more than one bot in region"
-            place' = place * V.length d
-        pure $ (place', (R start place (next l l2g converter) d) : rs)
-  (_, regions) <- foldM makeRegion (1, []) . IS.toList $ shelters
+            place' = p * V.length dist
+        pure (place', R st p (next l l2g converter) dist : rs)
+  (n, regions) <- foldM makeRegion (1, []) . IS.toList $ shelters
   let key = encode (map start regions) (map place regions)
-  pure $ G (reverse regions) key
+  pure $ G (reverse regions) key n
 
 step :: [Region] -> Int -> Int -> (Int, Int)
 step regions dir key = (key', h)
@@ -139,17 +137,38 @@ walk dir (!rest, !acc, !h) r = (rest', acc', h')
     acc' = acc + new * place r
     h' = max h (V.unsafeIndex (d r) new)
 
-aStar :: [Region] -> Set (Int, Int, Int) -> IntSet -> Int
-aStar regions frontier closed
-  | St.null frontier = error "Goal not found"
-  | key `IS.member` closed = aStar regions rest closed
-  | f - g == 0 = g
-  | otherwise = aStar regions frontier' closed'
-  where
-    ((f, g, key), rest) = St.deleteFindMin frontier
-    closed' = IS.insert key closed
-    frontier' = foldr (\dir r -> (\(k', h') -> if k' `IS.member` closed then r else St.insert (g + 1 + h', g + 1, k') r) . step regions dir $ key) rest [0 .. 3]
+pack :: Int-> Int -> Int -> Int
+pack bits g key = g `shiftL` bits .|. key
 
+unpack :: Int -> Int -> (Int, Int)
+unpack bits entry = (entry `shiftR` bits, entry .&. ((1 `shiftL` bits) - 1))
+
+aStar :: Int -> [Region] -> Int -> [Int] -> [Int] -> [Int] -> Closed -> IO Int
+aStar _ _ _ [] [] [] _ = error "Goal not found"
+aStar bits regions f [] b1 b2 closed = aStar bits regions (f + 1) b1 b2 [] closed
+aStar bits regions f (e : es) b1 b2 closed = do
+  let (g, key) = unpack bits e
+  kc <- isClosed closed key
+  if kc 
+     then aStar bits regions f es b1 b2 closed
+     else do
+        if f - g == 0 
+           then pure g
+           else do 
+              close closed key
+              let h = f - g
+                  treat (!c, !a, !b) (!k', !h') = do
+                    kc' <- isClosed closed k'
+                    let !e' = pack bits (g + 1) k'
+                    if kc' then pure (c, a, b)
+                           else case h' - h + 1 of
+                                  0 -> pure (e' : c, a, b)
+                                  1 -> pure (c, e' : a, b)
+                                  2 -> pure (c, a, e' : b)
+                                  _ -> error $ show (h' - h + 1) ++ " is not an expected value"
+              (es', b1', b2') <- foldM (\bs dir -> treat bs $ step regions dir key) (es, b1, b2) [0 .. 3] 
+              aStar bits regions f es' b1' b2' closed
+    
 
 countInstructions :: Input -> IO Int
 countInstructions i = do
@@ -159,9 +178,13 @@ countInstructions i = do
 countMultipleInstructions :: Input -> IO Int
 countMultipleInstructions i = do
   let doBots s = do
-        (G rs key) <- buildGrid s 
+        (G rs key n) <- buildGrid s 
         let f = maximum . map (\r -> V.unsafeIndex (d r) (start r)) $ rs
-        pure $ aStar rs (St.singleton (f, 0, key)) mempty
+            bits = finiteBitSize n - countLeadingZeros n
+        closed <- if bits <= 26
+                     then MV.replicate ((n `shiftR` 6) + 1) 0 >>= \vec -> pure $ Closed (isClosedVector vec) (closeVector vec)
+                     else newIORef mempty >>= \ref -> pure $ Closed (isClosedSet ref) (closeSet ref)
+        aStar bits rs f [pack bits 0 key] [] [] closed 
   S.fold (F.foldl' (*) 1) . S.mapM doBots . S.foldMany (F.takeEndBySeq_ (A.fromList [10, 10]) (F.foldl' gridReader newState)) $ bytes i
 
 solve1 :: Bool -> Input -> IO Int
